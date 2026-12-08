@@ -1,0 +1,98 @@
+name: CI
+
+on:
+  push:
+    branches: [ main, claude/configurator-v2 ]
+  pull_request:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  build-and-test:
+    name: Typecheck, Test & Build
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: TypeScript typecheck
+        run: npx tsc --noEmit
+
+      - name: Run unit and CLI tests
+        run: npm test
+
+      - name: Production build
+        run: npm run build
+
+      - name: CLI smoke check
+        run: |
+          node ./bin/rack-lint.js --help
+          node ./bin/rack-lint.js --version
+
+  docs-check:
+    name: Docs & Relative Link Check
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Verify bilingual READMEs and local links
+        run: |
+          python3 - <<'PY'
+          import os, re, sys
+          from pathlib import Path
+
+          root = Path('.')
+          required = [root / 'README.md', root / 'README.zh-CN.md']
+          errors = []
+
+          for f in required:
+              if not f.is_file():
+                  errors.append(f'Missing required doc: {f}')
+
+          if not errors:
+              en_top = (root / 'README.md').read_text(encoding='utf-8').splitlines()[:5]
+              zh_top = (root / 'README.zh-CN.md').read_text(encoding='utf-8').splitlines()[:5]
+              if not any('README.zh-CN.md' in line for line in en_top):
+                  errors.append('README.md is missing top language switcher linking to README.zh-CN.md')
+              if not any('README.md' in line for line in zh_top):
+                  errors.append('README.zh-CN.md is missing top language switcher linking to README.md')
+
+          link_re = re.compile(r'!?\[[^\]]*\]\(([^)]+)\)')
+          for doc in required:
+              if not doc.is_file():
+                  continue
+              text = doc.read_text(encoding='utf-8')
+              for raw_target in link_re.findall(text):
+                  target = raw_target.strip().split()[0]
+                  if target.startswith(('http://', 'https://', 'mailto:', '#')):
+                      continue
+                  rel_path = target.split('#', 1)[0].split('?', 1)[0]
+                  if not rel_path:
+                      continue
+                  resolved = (doc.parent / rel_path).resolve()
+                  if not resolved.exists():
+                      errors.append(f'Broken relative link in {doc}: {raw_target}')
+
+          if errors:
+              for e in errors:
+                  print(f'::error::{e}', file=sys.stderr)
+              sys.exit(1)
+          print('Docs check passed: bilingual READMEs and all local relative links are valid.')
+          PY
