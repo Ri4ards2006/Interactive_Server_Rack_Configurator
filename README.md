@@ -1,3 +1,5 @@
+English | [简体中文](README.zh-CN.md)
+
 <div align="center">
 
 # 🛠️ Interactive 19″ Rack Lab Configurator & DCIM Simulator
@@ -6,14 +8,14 @@
 
 > Part of the **rz-cloud.work** ecosystem · Browser-only & Headless CLI · Zero backend required · Production telemetry-safe
 
-[![license: ISC](https://img.shields.io/badge/license-ISC-22d3ee.svg)](#license)
-[![React 19](https://img.shields.io/badge/React-19-61dafb.svg)](#tech-stack)
-[![Three.js · R3F v9](https://img.shields.io/badge/Three.js-R3F%20v9-000000.svg)](#tech-stack)
-[![Vite ESM](https://img.shields.io/badge/Vite-ESM-646cff.svg)](#tech-stack)
-[![Tailwind v4](https://img.shields.io/badge/Tailwind-CSS%20v4-38bdf8.svg)](#tech-stack)
-[![Zustand v5](https://img.shields.io/badge/Zustand-v5-6366f1.svg)](#tech-stack)
-[![Vitest 2](https://img.shields.io/badge/Vitest-2.x-6e9f18.svg)](#testing)
-[![Version](https://img.shields.io/badge/version-v1.0.0-10b981.svg)](#version-100)
+[![license: ISC](https://img.shields.io/badge/license-ISC-22d3ee.svg)](LICENSE)
+[![React 19](https://img.shields.io/badge/React-19-61dafb.svg)](#-tech-stack)
+[![Three.js · R3F v9](https://img.shields.io/badge/Three.js-R3F%20v9-000000.svg)](#-tech-stack)
+[![Vite ESM](https://img.shields.io/badge/Vite-ESM-646cff.svg)](#-tech-stack)
+[![Tailwind v4](https://img.shields.io/badge/Tailwind-CSS%20v4-38bdf8.svg)](#-tech-stack)
+[![Zustand v5](https://img.shields.io/badge/Zustand-v5-6366f1.svg)](#-tech-stack)
+[![Vitest 2](https://img.shields.io/badge/Vitest-2.x-6e9f18.svg)](#3-run-automated-tests)
+[![Version](https://img.shields.io/badge/version-v1.0.0-10b981.svg)](#-why-this-exists)
 
 </div>
 
@@ -36,7 +38,7 @@ The whole application runs client-side in your browser, with an optional zero-de
 | 🌐 **Quad-Mode Rendering** | Seamlessly toggle between photoreal **`3D PBR`** (HDR reflections, contact shadows), CAD **`BLUEPRINT`** (flat fills, cyan-300 wireframes, U1..U42 rail labels), **`THERMAL HEATMAP`** (ASHRAE inlet/exhaust faceplates & plume volumes), and **`2D NETWORK TOPOLOGY`** (Spine/Leaf/Compute graph map with VLAN and IP tagging). |
 | 📡 **Live Prometheus/Zabbix Telemetry** | Real-time sensor stream polling (`/api/v1/query`), physics-driven mock generator, dynamic 3D thermal heatmap adaptation, and live CPU temp / fan RPM / power / network I/O dashboard. |
 | 🏢 **Data Hall Room Planning** | 600×600mm raised floor tile grid with automatic perforated airflow tiles, cold-aisle containment canopies with sliding end-doors, and perimeter CRAC/CRAH cooling units with IT heat load balance. |
-| 🧲 **Multi-Rack Baying** | Side-by-side multi-cabinet layouts (`Rack A`, `Rack B`, ...). Seamlessly add, rename, switch active bays, and route inter-rack patch cabling across bay boundaries ($X = \text{bayIndex} \times 0.65\,\text{m}$). |
+| 🧲 **Multi-Rack Baying** | Side-by-side multi-cabinet layouts (`Rack A`, `Rack B`, ...). Seamlessly add, rename, switch active bays, and route inter-rack patch cabling across bay boundaries ($X = \text{bayIndex} \times 0.8\,\text{m}$). |
 | 🔌 **3D Cable Routing & Physics** | Interactive port-to-port patching (`Cat6`, `Cat6A`, `OM4 Multimode Fiber`, `OS2 Single-mode Fiber`, `10G DAC`). Rigid 60mm forward strain-relief clearance, gravitational catenary sag curves, and real-time bend radius violation checks against physical manufacturer tolerances. |
 | 💻 **L2 / L3 Network Layer & DCIM** | Comprehensive device network configuration: Hostnames, Management IPv4/IPv6 & Subnet CIDRs, Default Gateways, Link Speeds (`1G` to `100G`), Port Admin States (`UP`/`DOWN`), and IEEE 802.1Q Access / Trunk VLAN tagging. |
 | ⚡ **3-Phase Electrical PDU Simulation** | Live RMS phase current balance ($I = \frac{P}{V \cdot \cos\varphi}$), IEEE/ANSI phase imbalance percentage, NEC 80% continuous safety thresholds, and A/B dual-corded outage failover testing across EU (230V/400V) and US (120V/208V) standards. |
@@ -53,11 +55,11 @@ The whole application runs client-side in your browser, with an optional zero-de
 
 | Layer | Technology | Rationale |
 |---|---|---|
-| **Frontend Framework** | React 19 · TypeScript 5.7+ (Strict Mode) | First-class JSX automatic runtime, strictly typed hardware and DCIM payload schemas. |
+| **Frontend Framework** | React 19 · TypeScript 7 (Strict Mode) | First-class JSX automatic runtime, strictly typed hardware and DCIM payload schemas. |
 | **Build & Styling** | Vite 8 · Tailwind CSS v4 | Lightning-fast esbuild pipeline with zero-runtime utility styling. |
 | **3D Rendering** | Three.js · `@react-three/fiber` v9 · `@react-three/drei` v10 | WebGL scene graph with custom PBR materials, procedural cables, and HDR environment maps. |
 | **State Architecture** | Zustand v5 | Split state: **persistent** `useConfiguratorStore` for rack topologies and **transient** `useDragStore` for 60 Hz cursor drag snapping. |
-| **Testing** | Vitest 2.1 | 310 unit tests covering layout invariants, electrical calculations, thermal physics, telemetry, and linter rules. |
+| **Testing** | Vitest 2.1 | 364 unit & CLI tests across 20 suites covering layout invariants, electrical calculations, thermal physics, telemetry, SVG export, and linter rules. |
 | **CI Automation** | Node.js CLI & GitHub Actions | Headless compliance verification without WebGL or browser DOM dependencies. |
 
 ---
@@ -90,7 +92,7 @@ npm run preview
 ### 3. Run Automated Tests
 ```bash
 npm run test
-# Runs 296 unit tests across 13 test suites with Vitest
+# Runs 364 unit & CLI tests across 20 test suites with Vitest
 ```
 
 ### 4. Run Headless Rack Linter CLI
@@ -128,7 +130,7 @@ node ./bin/rack-lint.js path/to/rack_layout.json
 ### Center-of-Gravity (CoG) Tip Stability
 - Weighted CoG height:
   $$Y_{\text{CoG}} = \frac{\sum m_i \cdot y_i}{\sum m_i}$$
-- Linter flags `WARN_TOP_HEAVY` if $Y_{\text{CoG}} > 0.55 \times H_{\text{rack}}$ or if heavy hardware (UPS $\ge 30\,\text{kg}$, JBOD $\ge 25\,\text{kg}$) is installed above U24.
+- Linter flags `WARN_TOP_HEAVY` if $Y_{\text{CoG}} > 0.55 \times H_{\text{rack}}$ or if heavy hardware (`ups` / `jbod`) is installed above U24.
 
 ---
 
