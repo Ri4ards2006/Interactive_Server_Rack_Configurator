@@ -12,9 +12,114 @@
 
 import fs from 'fs';
 import path from 'path';
+import { fileURLToPath } from 'url';
 
-// Note: rackLint is written in TypeScript and executed via node / tsx / ts-node or compiled.
-// For fast zero-transpile Node CLI execution, we embed the core runner or import compiled.
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+const REPO_ROOT = path.resolve(__dirname, '..');
+
+/**
+ * Loads `lintRackConfiguration` from compiled JS if present, falling back to
+ * Vite's SSR module runner so `node ./bin/rack-lint.js <file>` works directly
+ * on Node 20+ without a separate TypeScript transpile step.
+ */
+async function loadLinterEngine() {
+  for (const candidate of ['../dist/cli/rackLint.js', '../src/cli/rackLint.js']) {
+    try {
+      const mod = await import(candidate);
+      if (typeof mod?.lintRackConfiguration === 'function') {
+        return { lintRackConfiguration: mod.lintRackConfiguration, cleanup: async () => {} };
+      }
+    } catch {
+      // Try next loader candidate
+    }
+  }
+
+  try {
+    const { createServer } = await import('vite');
+    const server = await createServer({
+      root: REPO_ROOT,
+      configFile: false,
+      server: { middlewareMode: true },
+      appType: 'custom',
+      logLevel: 'silent',
+    });
+    const mod = await server.ssrLoadModule('/src/cli/rackLint.ts');
+    if (typeof mod?.lintRackConfiguration === 'function') {
+      return {
+        lintRackConfiguration: mod.lintRackConfiguration,
+        cleanup: async () => {
+          await server.close();
+        },
+      };
+    }
+    await server.close();
+  } catch {
+    // Handled below with non-zero exit
+  }
+
+  return null;
+}
+
+/**
+ * Normalizes supported JSON schemas (RackInstance[], Configurator state,
+ * single RackInstance, or multi-rack BOM export) into `{ racks, cables }`.
+ * Returns `null` when the payload does not match any known schema.
+ */
+function normalizeInputPayload(content) {
+  if (content === null || typeof content !== 'object') {
+    return null;
+  }
+
+  if (Array.isArray(content)) {
+    const validRacks = content.every(
+      (item) => item && typeof item === 'object' && Array.isArray(item.installedHardware),
+    );
+    if (!validRacks) return null;
+    return { racks: content, cables: [] };
+  }
+
+  if (Array.isArray(content.racks)) {
+    return {
+      racks: content.racks,
+      cables: Array.isArray(content.cables) ? content.cables : [],
+    };
+  }
+
+  if (Array.isArray(content.installedHardware)) {
+    return { racks: [content], cables: [] };
+  }
+
+  if (Array.isArray(content.items)) {
+    // BOM format: group items by rackId so multi-rack BOMs do not false-collide.
+    const grouped = new Map();
+    for (const it of content.items) {
+      const rackId = it.rackId || 'bom-rack';
+      if (!grouped.has(rackId)) {
+        grouped.set(rackId, {
+          id: rackId,
+          name: it.rackName || content.projectTitle || 'BOM Imported Rack',
+          capacity: 42,
+          rackType: 'cabinet',
+          isDoorOpen: false,
+          position: [0, 0, 0],
+          installedHardware: [],
+        });
+      }
+      grouped.get(rackId).installedHardware.push({
+        id: it.hardwareId,
+        type: it.hardwareType,
+        rackUnits: it.rackUnits,
+        powerDraw: it.powerWatts,
+        depth: (it.depthMm || 600) / 1000,
+        position: [0, (it.uStart - 1 + it.rackUnits / 2) * 0.04445, 0],
+      });
+    }
+    return { racks: Array.from(grouped.values()), cables: [] };
+  }
+
+  return null;
+}
 
 async function main() {
   const args = process.argv.slice(2);
@@ -48,6 +153,12 @@ async function main() {
     process.exit(0);
   }
 
+  const unknownFlag = args.find((arg) => arg.startsWith('-'));
+  if (unknownFlag) {
+    console.error(`\x1b[31m[ERROR]\x1b[0m Unknown option: ${unknownFlag}. Run with --help for usage.`);
+    process.exit(1);
+  }
+
   const filePath = path.resolve(process.cwd(), args[0]);
 
   if (!fs.existsSync(filePath)) {
@@ -64,57 +175,34 @@ async function main() {
     process.exit(1);
   }
 
-  // Normalize input schema: array of racks, single rack, or state object
-  let racks = [];
-  let cables = [];
-
-  if (Array.isArray(content)) {
-    racks = content;
-  } else if (content.racks && Array.isArray(content.racks)) {
-    racks = content.racks;
-    cables = content.cables || [];
-  } else if (content.installedHardware) {
-    racks = [content];
-  } else if (content.items && Array.isArray(content.items)) {
-    // BOM format: synthesize a rack instance
-    racks = [
-      {
-        id: 'bom-rack',
-        name: content.projectTitle || 'BOM Imported Rack',
-        capacity: 42,
-        rackType: 'cabinet',
-        isDoorOpen: false,
-        position: [0, 0, 0],
-        installedHardware: content.items.map((it) => ({
-          id: it.hardwareId,
-          type: it.hardwareType,
-          rackUnits: it.rackUnits,
-          powerDraw: it.powerWatts,
-          depth: (it.depthMm || 600) / 1000,
-          position: [0, (it.uStart - 1 + it.rackUnits / 2) * 0.04445, 0],
-        })),
-      },
-    ];
+  const normalized = normalizeInputPayload(content);
+  if (!normalized) {
+    console.error(
+      '\x1b[31m[ERROR]\x1b[0m Unrecognized rack layout JSON schema. Expected a rack array, { racks, cables }, a single rack with installedHardware, or a BOM export with items.',
+    );
+    process.exit(1);
   }
+
+  const { racks, cables } = normalized;
 
   console.log(`\x1b[1;36m[RACK-LINT]\x1b[0m Linting ${racks.length} rack bays in "${path.basename(filePath)}"...`);
 
   // Run validation
-  const { lintRackConfiguration } = await import('../src/cli/rackLint.js').catch(async () => {
-    // Fallback if running via tsx or transpiled
-    return await import('../dist/cli/rackLint.js');
-  }).catch(() => {
-    // Direct TypeScript execution fallback
-    console.log('[RACK-LINT] Invoking TypeScript engine...');
-    return null;
-  });
+  const engine = await loadLinterEngine();
 
-  if (!lintRackConfiguration) {
-    console.log('\x1b[33m[NOTE]\x1b[0m Use `npx vitest run` or `npx tsx bin/rack-lint.js` for direct TS execution.');
-    process.exit(0);
+  if (!engine) {
+    console.error(
+      '\x1b[31m[ERROR]\x1b[0m Failed to load rackLint engine. Ensure project dependencies are installed (`npm install`).',
+    );
+    process.exit(1);
   }
 
-  const result = lintRackConfiguration(racks, cables);
+  let result;
+  try {
+    result = engine.lintRackConfiguration(racks, cables);
+  } finally {
+    await engine.cleanup();
+  }
 
   console.log('------------------------------------------------------------------------');
   console.log(`Summary: ${result.summary.totalChassis} chassis | ${result.summary.totalWatts.toLocaleString()} W | CoG Height: ${result.summary.centerOfGravityMeters}m (${result.summary.isStableCoG ? 'STABLE' : 'TOP-HEAVY'})`);

@@ -9,6 +9,15 @@
 import type { RackInstance } from '../../types/rack.types';
 import { getChassisSlotRange, WATTS_TO_BTU_PER_HOUR, downloadFile } from './bomExporter';
 
+function escapeXml(value: string): string {
+  return value
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&apos;');
+}
+
 const HARDWARE_COLORS: Record<string, { fill: string; stroke: string; text: string }> = {
   server: { fill: '#1e293b', stroke: '#38bdf8', text: '#e2e8f0' },
   switch: { fill: '#0f172a', stroke: '#10b981', text: '#ecfdf5' },
@@ -78,8 +87,8 @@ export function generateRackElevationSVG(
     svgParts.push(`
       <g id="title-block">
         <rect x="${leftMargin}" y="20" width="${rackTotalWidth}" height="100" rx="4" fill="#18181b" stroke="#27272a" stroke-width="1" />
-        <text x="${leftMargin + 16}" y="48" fill="#f4f4f5" font-size="16" font-weight="bold" letter-spacing="1.5">${title.toUpperCase()} — 2D ELEVATION</text>
-        <text x="${leftMargin + 16}" y="70" fill="#a1a1aa" font-size="10">TYPE: ${rack.rackType.toUpperCase()} | CAPACITY: ${capacity}U | HARDWARE COUNT: ${rack.installedHardware.length}</text>
+        <text x="${leftMargin + 16}" y="48" fill="#f4f4f5" font-size="16" font-weight="bold" letter-spacing="1.5">${escapeXml(title.toUpperCase())} — 2D ELEVATION</text>
+        <text x="${leftMargin + 16}" y="70" fill="#a1a1aa" font-size="10">TYPE: ${escapeXml(rack.rackType.toUpperCase())} | CAPACITY: ${capacity}U | HARDWARE COUNT: ${rack.installedHardware.length}</text>
         <text x="${leftMargin + 16}" y="88" fill="#38bdf8" font-size="10">TOTAL POWER: ${totalPower.toLocaleString()} W | HEAT DISSIPATION: ${totalHeatBTU.toLocaleString()} BTU/hr</text>
         <text x="${leftMargin + 16}" y="106" fill="#71717a" font-size="9">GENERATED: ${new Date().toLocaleString()}</text>
       </g>
@@ -146,7 +155,7 @@ export function generateRackElevationSVG(
 
     // Chassis Box
     svgParts.push(`
-      <g id="chassis-${h.id}">
+      <g id="chassis-${escapeXml(h.id)}">
         <rect x="${innerX + 1}" y="${chassisY + 1}" width="${rackInnerWidth - 2}" height="${chassisHeight - 2}" rx="2" fill="${colors.fill}" stroke="${colors.stroke}" stroke-width="1.5" />
         
         <!-- Bezel accent bar -->
@@ -154,7 +163,7 @@ export function generateRackElevationSVG(
         
         <!-- Text details -->
         <text x="${innerX + 16}" y="${chassisY + Math.min(16, chassisHeight / 2 + 4)}" fill="${colors.text}" font-size="11" font-weight="bold">
-          ${h.type.toUpperCase()} <tspan fill="#94a3b8" font-size="9" font-weight="normal">[${slotRange} • ${h.rackUnits}U]</tspan>
+          ${escapeXml(h.type.toUpperCase())} <tspan fill="#94a3b8" font-size="9" font-weight="normal">[${escapeXml(slotRange)} • ${h.rackUnits}U]</tspan>
         </text>
         
         ${

@@ -153,6 +153,31 @@ describe('rackLint — Compliance Validation Rules', () => {
     expect(result.issues.some((i) => i.code === 'WARN_TOP_HEAVY')).toBe(true);
   });
 
+  it('flags WARN_TOP_HEAVY when overall weighted CoG exceeds 55% rack height for non-UPS hardware', () => {
+    const topHeavyServersRack: RackInstance = {
+      id: 'rack-top-servers',
+      name: 'Top Heavy Servers Rack',
+      capacity: 42,
+      rackType: 'cabinet',
+      isDoorOpen: false,
+      position: [0, 0, 0],
+      installedHardware: [
+        {
+          id: 'srv-top-1',
+          type: 'server',
+          rackUnits: 4,
+          powerDraw: 800,
+          depth: 0.7,
+          position: [0, (36 - 1 + 2) * 0.04445, 0], // U36-U39
+        },
+      ],
+    };
+
+    const result = lintRackConfiguration([topHeavyServersRack]);
+    expect(result.summary.isStableCoG).toBe(false);
+    expect(result.issues.some((i) => i.code === 'WARN_TOP_HEAVY')).toBe(true);
+  });
+
   it('detects cable bend radius physical violations (ERR_BEND_RADIUS)', () => {
     const rack: RackInstance = {
       id: 'rack-clean',

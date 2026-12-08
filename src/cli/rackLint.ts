@@ -205,11 +205,25 @@ export function lintRackConfiguration(
     }
   });
 
-  const errorCount = issues.filter((i) => i.severity === 'ERROR').length;
-  const warningCount = issues.filter((i) => i.severity === 'WARNING').length;
   const CoGHeightMeters = totalMass > 0 ? Number((weightedHeightSum / totalMass).toFixed(3)) : 0;
   const avgRackMax = (racks[0]?.capacity || 42) * RACK_UNIT_HEIGHT;
+  const maxSafeCoGMeters = Number((0.55 * avgRackMax).toFixed(3));
   const isStableCoG = CoGHeightMeters <= 0.55 * avgRackMax;
+
+  if (!isStableCoG && !issues.some((i) => i.code === 'WARN_TOP_HEAVY')) {
+    const primaryRack = racks[0];
+    issues.push({
+      code: 'WARN_TOP_HEAVY',
+      severity: 'WARNING',
+      rackId: primaryRack?.id || 'aggregate',
+      rackName: primaryRack?.name || 'Rack Row',
+      message: `Center-of-gravity tip hazard: Weighted CoG height (${CoGHeightMeters}m) exceeds 55% rack height threshold (${maxSafeCoGMeters}m). Relocate heavier chassis toward the bottom of the rack.`,
+      details: { centerOfGravityMeters: CoGHeightMeters, thresholdMeters: maxSafeCoGMeters },
+    });
+  }
+
+  const errorCount = issues.filter((i) => i.severity === 'ERROR').length;
+  const warningCount = issues.filter((i) => i.severity === 'WARNING').length;
 
   return {
     valid: errorCount === 0,
